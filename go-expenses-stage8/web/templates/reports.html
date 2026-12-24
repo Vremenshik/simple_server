@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Отчёты</title>
+<style>
+body { font-family: Arial; max-width: 1000px; margin: 20px auto; padding: 0 20px; }
+nav a { margin-right: 15px; color: #3498db; text-decoration: none; font-weight: bold; }
+.chart-box { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 15px; margin: 20px 0; }
+table { border-collapse: collapse; width: 100%; margin-top: 10px; }
+th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+th { background: #ecf0f1; }
+canvas { max-height: 350px; }
+</style>
+</head>
+<body>
+<h1>📊 Отчёты с графиками</h1>
+<nav>
+    <a href="/">Список</a>
+    <a href="/add">Добавить</a>
+    <a href="/stats">Статистика</a>
+    <a href="/reports">Отчёты</a>
+    <a href="/logout">Выйти</a>
+</nav>
+<hr>
+
+<h2>Траты по категориям</h2>
+<div class="chart-box">
+    <canvas id="cat-chart"></canvas>
+    <div id="cat-fallback"></div>
+</div>
+
+<h2>Траты по месяцам</h2>
+<div class="chart-box">
+    <canvas id="month-chart"></canvas>
+    <div id="month-fallback"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+function renderFallback(elId, rows, keyLabel) {
+    var html = '<table><tr><th>' + keyLabel + '</th><th>Сумма</th></tr>';
+    rows.forEach(function(r) {
+        html += '<tr><td>' + (r[keyLabel.toLowerCase()] || r.name || r.month || '') +
+                '</td><td>' + (r.total || 0) + '</td></tr>';
+    });
+    html += '</table>';
+    document.getElementById(elId).innerHTML = html;
+}
+
+fetch('/api/stats/by-category')
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        var rows = Array.isArray(data) ? data : [];
+        renderFallback('cat-fallback', rows, 'Категория');
+        if (typeof Chart === 'undefined') return;
+        new Chart(document.getElementById('cat-chart'), {
+            type: 'bar',
+            data: {
+                labels: rows.map(function(x) { return x.name || '?'; }),
+                datasets: [{
+                    label: 'Сумма',
+                    data: rows.map(function(x) { return x.total || 0; }),
+                    backgroundColor: 'rgba(52, 152, 219, 0.6)'
+                }]
+            },
+            options: { plugins: { legend: { display: false } } }
+        });
+    })
+    .catch(function(e) { console.error('cat:', e); });
+
+fetch('/api/stats/by-month')
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        var rows = Array.isArray(data) ? data : [];
+        renderFallback('month-fallback', rows, 'Месяц');
+        if (typeof Chart === 'undefined') return;
+        new Chart(document.getElementById('month-chart'), {
+            type: 'line',
+            data: {
+                labels: rows.map(function(x) { return x.month || '?'; }),
+                datasets: [{
+                    label: 'Сумма',
+                    data: rows.map(function(x) { return x.total || 0; }),
+                    borderColor: 'rgba(231, 76, 60, 1)',
+                    backgroundColor: 'rgba(231, 76, 60, 0.2)',
+                    fill: true, tension: 0.3
+                }]
+            }
+        });
+    })
+    .catch(function(e) { console.error('month:', e); });
+</script>
+</body>
+</html>
